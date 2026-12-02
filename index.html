@@ -131,6 +131,13 @@ th{font-size:13px;color:var(--mute);font-weight:600;position:sticky;top:0;z-inde
   <pre id="opo"></pre></div></div>
 <div id="modal"><div id="qrbox"></div></div>
 
+<script>
+// 화면이 "불러오는 중…"에서 멈출 때 원인을 화면에 표시 (설정 부분의 따옴표·쉼표 오류 등)
+(function(){function show(m){var r=document.getElementById("app");if(r&&/불러오는 중/.test(r.textContent))r.innerHTML='<div class="card"><h1>화면을 불러오지 못했습니다</h1><p class="mute" style="word-break:break-all">'+String(m).replace(/[<>&]/g,"")+'</p><p class="mute">index.html 위쪽 설정(firebaseConfig, MEMBER_API, VOTE_API)의 따옴표 " 와 쉼표 , 가 빠지거나 바뀌지 않았는지 확인하세요. 복사하면서 “ ” 같은 둥근 따옴표로 바뀐 경우도 오류가 납니다.</p></div>'}
+window.addEventListener("error",function(e){show((e.message||e.error)+(e.lineno?" (줄 "+e.lineno+")":""))});
+window.addEventListener("unhandledrejection",function(e){show("처리되지 않은 오류: "+(e.reason&&e.reason.message||e.reason))});
+setTimeout(function(){var r=document.getElementById("app");if(r&&/불러오는 중/.test(r.textContent))show("10초가 지나도 화면이 열리지 않습니다. 브라우저 콘솔(F12)의 오류를 확인하거나 인터넷 연결(Firebase 라이브러리 로드)을 확인하세요.")},10000)})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script type="module">
