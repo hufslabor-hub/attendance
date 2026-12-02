@@ -661,17 +661,17 @@ function openOpPanel(aid){opAid=aid;opLast=null;$("#opo").textContent="";$("#opc
   $("#opt").textContent="운영자 서명 · 개표 — "+(agendas.find(x=>x.id===aid)?.title||"");$("#opm").classList.add("on")}
 $("#opx").onclick=()=>$("#opm").classList.remove("on");
 const opLog=t=>$("#opo").textContent=t;
-async function opRows(){const r=[];for(let i=1;i<=3;i++){const f=$("pf"+i).files[0],pw=$("pw"+i).value;if(f&&pw)r.push({i,file:JSON.parse(await f.text()),pw})}return r}
+async function opRows(){const r=[];for(let i=1;i<=3;i++){const f=$("#pf"+i).files[0],pw=$("#pw"+i).value;if(f&&pw)r.push({i,file:JSON.parse(await f.text()),pw})}return r}
 async function opBox(){const P=await bpub(true),box=await bpost({a:"box",sid:cur,aid:opAid});
   if(box.error)throw new Error(box.error);if(box.status!=="closed")throw new Error("먼저 투표를 종료하세요");return{P,box}}
-$("ops").onclick=async()=>{try{const{P,box}=await opBox(),dg=await boxDigest(box.ballots),rows=await opRows(),L=[`투표함 해시: ${dg}`];
+$("#ops").onclick=async()=>{try{const{P,box}=await opBox(),dg=await boxDigest(box.ballots),rows=await opRows(),L=[`투표함 해시: ${dg}`];
   if(!rows.length)throw new Error("운영자 파일과 비밀번호를 입력하세요");checkSet(rows,P.ops,P.sid);
   let key=localStorage.getItem("vak")||prompt("관리자 키(ADMIN_KEY)를 입력하세요");if(!key)return;
   for(const r of rows){try{const o=await openOp(r.file,r.pw),r2=await bpost({a:"sign",sid:cur,aid:opAid,id:String(r.file.id),digest:dg,sig:await signDig(o.sk,dg),key});
     if(r2.error==="unauthorized")localStorage.removeItem("vak");else if(!r2.error)localStorage.setItem("vak",key);
     L.push(`운영자 ${r.file.id}(${r.file.name}): ${r2.ok?"✅ 서명 저장":"❌ "+r2.error}`)}catch{L.push(`운영자 ${r.i}: ❌ 비밀번호가 맞지 않거나 파일이 올바르지 않습니다`)}}
   opLog(L.join("\n")+"\n\n※ 이 해시와 서명자 이름을 회의록에도 적어 두세요.")}catch(e){opLog("❌ "+e.message)}};
-$("opt2").onclick=async()=>{try{const{P,box}=await opBox(),rows=await opRows();checkSet(rows,P.ops,P.sid);
+$("#opt2").onclick=async()=>{try{const{P,box}=await opBox(),rows=await opRows();checkSet(rows,P.ops,P.sid);
   const parts=[];for(const r of rows){try{parts.push(await openOp(r.file,r.pw))}catch{throw new Error(`운영자 ${r.i}의 비밀번호가 맞지 않습니다`)}}
   if(parts.length<P.k)throw new Error(`개표에는 운영자 ${P.k}명이 필요합니다 (현재 ${parts.length}명)`);
   const dk=await restoreDecKey(parts.slice(0,P.k));if(await decChoice(dk,await encChoice(P.ek,"y"))!=="y")throw new Error("운영자 파일로 복원한 키가 서버의 개표 키와 맞지 않습니다");
@@ -681,7 +681,7 @@ $("opt2").onclick=async()=>{try{const{P,box}=await opBox(),rows=await opRows();c
   const stuffed=box.ballots.length>box.issued,ag=agendas.find(x=>x.id===opAid),ready=okS>=P.k&&!stuffed&&bad===0&&!ag?.digest;
   opLog(`찬성 ${y} · 반대 ${n} · 무효 ${inv} · 서명 불일치 ${bad}  (표 ${box.ballots.length}건)\n투표권 발급 ${box.issued}명 ≥ 표 ${box.ballots.length}건 ${stuffed?"⚠ 표가 더 많습니다":"✅"}\n${box.sigs.length?L.join("\n"):"⚠ 운영자 서명이 없습니다"}\n\n`+(ready?"✅ 결과를 앱에 기록할 수 있습니다.":ag?.digest?"이미 결과가 기록된 안건입니다.":`⚠ 확정 조건 미충족: 운영자 서명 ${P.k}명 이상 일치, 표 ≤ 발급, 서명 불일치 0건이 필요합니다.`));
   opLast={y,n,dg};$("#opc").style.display=ready?"":"none"}catch(e){opLog("❌ "+e.message)}};
-$("opc").onclick=async()=>{if(!opLast)return;const{y,n,dg}=opLast,ag=agendas.find(x=>x.id===opAid);
+$("#opc").onclick=async()=>{if(!opLast)return;const{y,n,dg}=opLast,ag=agendas.find(x=>x.id===opAid);
   if(!confirm(`「${ag.title}」\n찬성 ${y}표 · 반대 ${n}표로 기록합니다.\n기록 후에는 수정할 수 없습니다. 맞습니까?`))return;
   await updateDoc(doc(db,"sessions",cur,"agendas",opAid),{yes:y,no:n,digest:await sha(`blind|${dg}|${y}|${n}`),closedAt:serverTimestamp()});
   await updateDoc(doc(db,"sessions",cur),{curAgenda:opAid});$("#opm").classList.remove("on");openVP()};
