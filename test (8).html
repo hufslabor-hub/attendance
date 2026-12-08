@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>블라인드 서명 비밀투표 시험판</title>
+<style>
+:root{--bg:#f3f4f6;--card:#fff;--ink:#16213a;--mute:#6a7385;--line:#dfe2e8;--acc:#1f3a8a;--ok:#0f7a55;--no:#c8312b}
+@media(prefers-color-scheme:dark){:root{--bg:#101522;--card:#192034;--ink:#eef1f7;--mute:#9aa3b8;--line:#2b3550;--acc:#8fa8ff;--ok:#4fd1a1;--no:#ff7a72}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;padding:12px}
+.w{max-width:760px;margin:0 auto}.c{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:12px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:0 0 8px}.m{color:var(--mute);font-size:13px}
+input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;margin:4px 0}
+button{padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;margin:4px 4px 4px 0}
+button.p{background:var(--acc);color:#fff;border-color:var(--acc)}@media(prefers-color-scheme:dark){button.p{color:#0b1020}}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;white-space:pre-wrap;word-break:break-all;font-size:12.5px;max-height:320px;overflow:auto}
+.ok{color:var(--ok);font-weight:700}.no{color:var(--no);font-weight:700}
+</style></head><body><div class="w">
+<div class="c"><h1>블라인드 서명 비밀투표 — 시험판</h1><p class="m">발급처는 "누가 투표권을 받았는지"만, 투표함은 "유효한 표인지"만 압니다. 이 페이지는 <b>실제 총회용이 아닌 시험용</b>입니다.</p></div>
+
+<div class="c"><h2>① 암호 자체 시험 (서버 불필요)</h2>
+<p class="m">키 생성 → 가리기 → 서명 → 가림 해제 → 검증, 그리고 부정 시도가 막히는지 확인합니다.</p>
+<button class="p" id="st">자체 시험 실행</button><button id="kg">서버용 키 생성</button><pre id="o1">대기 중</pre></div>
+
+<div class="c"><h2>② 서버 연결 (Apps Script)</h2>
+<input id="url" placeholder="웹 앱 주소 https://script.google.com/macros/s/…/exec">
+<button class="p" id="cn">서버 연결 확인</button><button id="bn">서버 속도 시험</button><br><input id="sn" type="number" value="20" min="2" max="60" style="width:90px"> 건 <button id="sx">투표 동시성 시험</button><span class="m"> (시험 표를 만들어 동시에 투표한 뒤 자동 정리)</span><pre id="o2">대기 중</pre></div>
+
+<div class="c"><h2>③ 투표권 발급 → 투표 → 집계·검증</h2>
+<input id="vc" placeholder="투표자 코드 (예: T001)">
+<button class="p" id="is">투표권 받기</button><button id="vy">찬성 투표</button><button id="vn">반대 투표</button>
+<button id="bx">집계·검증</button><button id="at">부정 시도 시험</button><button id="rs">내 폰 저장 지우기</button><pre id="o3">대기 중</pre></div>
+
+<div class="c"><h2>④ 개표 운영 (운영자 3명)</h2>
+<p class="m">찬반은 개표용 공개키로 암호화되어 저장되고, 해독 키는 운영자 3명에게 나뉘어 있습니다. 운영자는 각자 비밀번호가 있어야 자기 조각을 풀 수 있습니다.</p>
+<h2 style="margin-top:10px;font-size:14px">A. 개표 키 생성 (1회, 3명 입회)</h2>
+<input id="on1" placeholder="운영자 1 이름"><input id="op1" type="password" placeholder="운영자 1 비밀번호 (8자 이상)">
+<input id="on2" placeholder="운영자 2 이름"><input id="op2" type="password" placeholder="운영자 2 비밀번호">
+<input id="on3" placeholder="운영자 3 이름"><input id="op3" type="password" placeholder="운영자 3 비밀번호">
+개표에 필요한 운영자 수 <select id="kk"><option value="2">3명 중 2명</option><option value="3">3명 모두</option></select>
+<button class="p" id="ck">개표 키 생성</button><button id="cs">개표 암호 자체 시험(서버 불필요)</button><div id="dl" class="m"></div>
+<h2 style="margin-top:10px;font-size:14px">B. 종료 · 서명 · 개표</h2>
+<p class="m">운영자 파일(.json)과 비밀번호를 입력한 사람만 서명·개표에 참여합니다. 비밀번호는 서버로 전송되지 않습니다.</p>
+<div id="orows"></div>
+<button id="rv">파일로 등록값 복원</button><button id="cl">투표 종료</button><button id="sg">운영자 서명</button><button class="p" id="tl">개표</button>
+<pre id="o4">대기 중</pre></div>
+</div>
+<script>
+//LIB-START
+const HEX=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+const B2N=h=>BigInt("0x"+h);
+const modPow=(b,e,m)=>{let r=1n;b%=m;while(e>0n){if(e&1n)r=r*b%m;e>>=1n;b=b*b%m}return r};
+function modInv(a,m){let[g,x]=[m,0n],[r,y]=[a%m,1n];while(r){const q=g/r;[g,r]=[r,g-q*r];[x,y]=[y,x-q*y]}return((x%m)+m)%m}
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+// 전체 도메인 해시: 서버(Apps Script)의 fdh_와 같은 방식이어야 함
+async function fdh(t,n){
+  const nb=Math.ceil(n.toString(16).length/2),out=[];
+  for(let i=0;out.length<nb-1;i++)out.push(...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t+":"+i))));
+  return B2N(HEX(out.slice(0,nb-1)));
+}
+function b64(s){s=s.replace(/-/g,"+").replace(/_/g,"/");const b=atob(s);return B2N([...b].map(c=>c.charCodeAt(0).toString(16).padStart(2,"0")).join(""))}
+async function genKey(){
+  const k=await crypto.subtle.generateKey({name:"RSASSA-PKCS1-v1_5",modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:"SHA-256"},true,["sign","verify"]);
+  const j=await crypto.subtle.exportKey("jwk",k.privateKey);return{n:b64(j.n),e:b64(j.e),d:b64(j.d)};
+}
+// 클라이언트: 투표권 만들기 + 가리기
+async function blind(n,e){
+  const t=HEX(rnd(32));let r;do{r=B2N(HEX(rnd(256)))%n}while(r<2n);
+  const m=await fdh(t,n);return{t,r,blinded:(m*modPow(r,e,n))%n,m};
+}
+const unblind=(sig,r,n)=>(sig*modInv(r,n))%n;
+const verify=async(t,s,n,e)=>modPow(s,e,n)===await fdh(t,n);
+
+// ===== v2: 선택 암호화 · 개표 키 분할(샤미르) · 운영자 비밀번호 잠금 · 운영자 서명 =====
+const B64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),UNB64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function gmul(a,b){let p=0;for(let i=0;i<8;i++){if(b&1)p^=a;const hi=a&0x80;a=(a<<1)&0xff;if(hi)a^=0x1b;b>>=1}return p}
+function ginv(a){let r=1;for(let i=0;i<254;i++)r=gmul(r,a);return r}
+function shamirSplit(secret,k,n){
+  const sh=Array.from({length:n},(_,i)=>({x:i+1,y:new Uint8Array(secret.length)}));
+  for(let j=0;j<secret.length;j++){const c=[secret[j],...rnd(k-1)];
+    for(const s of sh){let y=0,xp=1;for(let d=0;d<k;d++){y^=gmul(c[d],xp);xp=gmul(xp,s.x)}s.y[j]=y}}
+  return sh}
+function shamirJoin(sh){
+  const L=sh[0].y.length,out=new Uint8Array(L);
+  for(let j=0;j<L;j++){let acc=0;
+    for(let i=0;i<sh.length;i++){let num=1,den=1;
+      for(let m=0;m<sh.length;m++)if(m!==i){num=gmul(num,sh[m].x);den=gmul(den,sh[i].x^sh[m].x)}
+      acc^=gmul(sh[i].y[j],gmul(num,ginv(den)))}
+    out[j]=acc}
+  return out}
+async function pwKey(pw,salt,iter){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:iter},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function lock(obj,pw,iter){const salt=rnd(16),iv=rnd(12),key=await pwKey(pw,salt,iter);
+  return{salt:B64(salt),iv:B64(iv),iter,ct:B64(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(obj))))}}
+async function unlock(f,pw){const key=await pwKey(pw,UNB64(f.salt),f.iter);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:UNB64(f.iv)},key,UNB64(f.ct))))}
+const OAEP={name:"RSA-OAEP",hash:"SHA-256"},ECK={name:"ECDSA",namedCurve:"P-256"};
+async function ceremony(ops,k,iter=600000){
+  const kp=await crypto.subtle.generateKey({...OAEP,modulusLength:2048,publicExponent:new Uint8Array([1,0,1])},true,["encrypt","decrypt"]);
+  const pk=new Uint8Array(await crypto.subtle.exportKey("pkcs8",kp.privateKey)),ek=B64(await crypto.subtle.exportKey("spki",kp.publicKey));
+  const sh=shamirSplit(pk,k,ops.length),files=[],pubs={},sid=(await sha256(ek)).slice(0,8);
+  for(let i=0;i<ops.length;i++){
+    const sk=await crypto.subtle.generateKey(ECK,true,["sign","verify"]);
+    const priv=await crypto.subtle.exportKey("jwk",sk.privateKey),pub=await crypto.subtle.exportKey("jwk",sk.publicKey);
+    files.push({v:1,id:i+1,name:ops[i].name,k,n:ops.length,sid,pub,...await lock({x:sh[i].x,y:B64(sh[i].y),sk:priv},ops[i].pw,iter)});pubs[i+1]=pub}
+  return{ek,files,pubs,sid}}
+const openOp=async(file,pw)=>{const o=await unlock(file,pw);return{id:file.id,x:o.x,y:UNB64(o.y),sk:o.sk}};
+const restoreDecKey=parts=>crypto.subtle.importKey("pkcs8",shamirJoin(parts.map(p=>({x:p.x,y:p.y}))),OAEP,false,["decrypt"]);
+const impEk=spki=>crypto.subtle.importKey("spki",UNB64(spki),OAEP,false,["encrypt"]);
+const encChoice=async(ek,c)=>B64(await crypto.subtle.encrypt({name:"RSA-OAEP"},ek,new TextEncoder().encode(c)));
+const decChoice=async(dk,ct)=>{try{return new TextDecoder().decode(await crypto.subtle.decrypt({name:"RSA-OAEP"},dk,UNB64(ct)))}catch{return null}};
+const sha256=async s=>HEX(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)));
+const boxDigest=b=>sha256([...b].sort((x,y)=>x.t<y.t?-1:1).map(x=>`${x.t}|${x.ct}|${x.s}`).join("\n"));
+const signDig=async(sk,d)=>B64(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},await crypto.subtle.importKey("jwk",sk,ECK,false,["sign"]),new TextEncoder().encode(d)));
+const verDig=async(pub,d,sig)=>crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},await crypto.subtle.importKey("jwk",pub,ECK,false,["verify"]),UNB64(sig),new TextEncoder().encode(d));
+// 운영자 파일(≥k명 비밀번호)에서 서버에 등록할 EK_PUB·OPS·K를 다시 계산 (키 세트가 어긋났을 때 복구용)
+async function recoverReg(rows){
+  const k=rows[0].file.k,n=rows[0].file.n,pubs={};rows.forEach(r=>pubs[r.file.id]=r.file.pub);
+  const w=rows.filter(r=>r.pw);if(w.length<k)throw new Error(`EK_PUB를 복원하려면 운영자 ${k}명의 파일과 비밀번호가 필요합니다`);
+  const parts=[];for(const r of w.slice(0,k))parts.push(await openOp(r.file,r.pw));
+  const priv=await crypto.subtle.importKey("pkcs8",shamirJoin(parts.map(p=>({x:p.x,y:p.y}))),OAEP,true,["decrypt"]),j=await crypto.subtle.exportKey("jwk",priv);
+  const pub=await crypto.subtle.importKey("jwk",{kty:"RSA",n:j.n,e:j.e,alg:"RSA-OAEP-256",ext:true,key_ops:["encrypt"]},OAEP,true,["encrypt"]);
+  return{ek:B64(await crypto.subtle.exportKey("spki",pub)),pubs,k,n,have:rows.length}}
+//LIB-END
+
+const $=id=>document.getElementById(id),log=(id,t)=>$(id).textContent=t;
+let KEY=null;
+$("st").onclick=async()=>{
+  const L=[];const T=()=>performance.now();let t0=T();
+  KEY=await genKey();L.push(`키 생성 ${(T()-t0).toFixed(0)}ms (RSA ${KEY.n.toString(2).length}비트)`);
+  const{n,e,d}=KEY;t0=T();const b=await blind(n,e);L.push(`가리기(투표자 폰) ${(T()-t0).toFixed(0)}ms`);
+  t0=T();const sb=modPow(b.blinded,d,n);L.push(`서명(발급처, 1건) ${(T()-t0).toFixed(0)}ms  ← 서버가 하는 계산`);
+  const s=unblind(sb,b.r,n);const ok=await verify(b.t,s,n,e);L.push(`가림 해제 후 검증: ${ok?"✅ 성공":"❌ 실패"}`);
+  const other=await blind(n,e);L.push(`다른 투표권에 이 서명 사용: ${await verify(other.t,s,n,e)?"❌ 통과(문제)":"✅ 거부됨"}`);
+  L.push(`위조 서명(값 1 변경): ${await verify(b.t,s+1n,n,e)?"❌ 통과(문제)":"✅ 거부됨"}`);
+  L.push(`발급처가 본 값(가려진 값)과 최종 투표권 해시가 같은가: ${b.blinded===b.m?"❌ 같음(가림 실패)":"✅ 서로 다름(연결 불가)"}`);
+  log("o1",L.join("\n"));
+};
+$("kg").onclick=async()=>{KEY=KEY||await genKey();
+  log("o1",`Apps Script 스크립트 속성에 아래 3개를 등록하세요. (PRIV_D는 비밀! 다른 곳에 공유 금지)\n\nPUB_N=${KEY.n.toString(16)}\n\nPUB_E=${KEY.e.toString(16)}\n\nPRIV_D=${KEY.d.toString(16)}`)};
+
+const post=async o=>{const r=await fetch($("url").value.trim(),{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(o)});return r.json()};
+let PUB=null;
+async function pub(){if(PUB)return PUB;const r=await post({a:"pub"});if(!r.n)throw new Error("서버에 키가 없습니다 (스크립트 속성 확인)");const ekRaw=r.ek?String(r.ek):"",ekC=ekRaw.replace(/^\s*EK_PUB\s*=/,"").replace(/["'\s]/g,"");let ekk=null,ekErr="";
+  if(ekC){try{ekk=await impEk(ekC)}catch{ekErr=`값 형식 오류 — 서버에 저장된 값: 길이 ${ekRaw.length}자, 앞 ${ekRaw.slice(0,14)}…, 끝 …${ekRaw.slice(-6)}  (정상: 392자, 앞 MIIBIjANBgkqhk…, 끝 …IDAQAB)`}}
+  PUB={n:B2N(r.n),e:B2N(r.e),sid:ekk?(await sha256(ekC)).slice(0,8):"",ekFixed:!!ekk&&ekC!==ekRaw,ek:ekk,ekErr,v2:("ek" in r),ops:r.ops?String(r.ops).replace(/^\s*OPS\s*=\s*/,"").trim():r.ops,kRaw:r.k,k:Number(r.k)||2};return PUB}
+const store=()=>JSON.parse(localStorage.getItem("bvp")||"{}");const save=o=>localStorage.setItem("bvp",JSON.stringify(o));
+$("url").value=localStorage.getItem("bvp_url")||"";
+$("cn").onclick=async()=>{try{localStorage.setItem("bvp_url",$("url").value.trim());PUB=null;const k=await pub();log("o2",`연결 성공 ✅\n공개 키 지문: ${HEX(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(k.n.toString(16)))).slice(0,16)}\n서버 코드: ${k.v2?"v2 ✅":"구버전 ❌ → Code.gs를 새 버전으로 배포하세요 (배포 관리 → 연필 → 새 버전)"}\nEK_PUB: ${k.ek?"✅ 등록됨 (세트 ID "+k.sid+")"+(k.ekFixed?" ⚠ 값에 불필요한 문자(이름=, 따옴표, 공백)가 있어 자동 정리했습니다. 속성을 값만 남기도록 고치세요":""):"❌ "+(k.ekErr||"없음")}  ·  OPS: ${k.ops?"✅ 등록됨":"❌ 없음"}  ·  K: ${k.kRaw?"✅ "+k.kRaw:"❌ 없음"}`)}catch(e){log("o2","실패: "+e.message)}};
+$("bn").onclick=async()=>{try{const k=await pub(),L=[];
+  const ms=[];for(let i=0;i<5;i++){const b=await blind(k.n,k.e),t0=performance.now(),r=await post({a:"bench",blinded:b.blinded.toString(16)});if(r.error)throw new Error(r.error);ms.push([performance.now()-t0,r.ms])}
+  L.push("순차 5회 (왕복ms / 서버 계산ms): "+ms.map(x=>`${x[0].toFixed(0)}/${x[1]}`).join(", "));
+  const t1=performance.now(),rs=await Promise.all([...Array(10)].map(async()=>{const b=await blind(k.n,k.e);return post({a:"bench",blinded:b.blinded.toString(16)})}));
+  L.push(`동시 10건: 전체 ${(performance.now()-t1).toFixed(0)}ms, 오류 ${rs.filter(x=>x.error).length}건`);log("o2",L.join("\n"))}catch(e){log("o2","실패: "+e.message)}};
+
+$("sx").onclick=async()=>{try{const N=Math.min(60,Math.max(2,Number($("sn").value)||20)),k=await pub(),L=[];log("o2","표 준비 중…");
+  await post({a:"reset"});
+  const toks=await Promise.all([...Array(N)].map(async()=>{const b=await blind(k.n,k.e),r=await post({a:"bsign",blinded:b.blinded.toString(16)});if(r.error)throw new Error(r.error);return{t:b.t,s:unblind(B2N(r.sig),b.r,k.n).toString(16)}}));
+  log("o2",`${N}건 동시 투표 중…`);const t0=performance.now();
+  if(!k.ek)throw new Error("서버에 EK_PUB가 없습니다 (④에서 개표 키를 먼저 등록)");const cts=await Promise.all(toks.map((w,i)=>encChoice(k.ek,i%2?"y":"n")));
+  const rs=await Promise.all(toks.map((w,i)=>post({a:"cast",t:w.t,s:w.s,ct:cts[i]}).catch(e=>({error:"네트워크: "+e.message}))));
+  const dt=performance.now()-t0,err={};rs.forEach(r=>{if(r.error)err[r.error]=(err[r.error]||0)+1});
+  const box=await post({a:"box"});await post({a:"reset"});
+  L.push(`${N}건 동시 투표: 전체 ${dt.toFixed(0)}ms, 성공 ${rs.filter(r=>r.ok).length}건, 실패 ${rs.filter(r=>r.error).length}건`);
+  if(Object.keys(err).length)L.push("실패 사유: "+JSON.stringify(err));
+  L.push(`투표함에 저장된 표: ${box.ballots.length}건 ${box.ballots.length===rs.filter(r=>r.ok).length?"(성공 건수와 일치 ✅)":"(불일치 ⚠)"}`);L.push("시험 표는 자동으로 지웠습니다.");log("o2",L.join("\n"))}catch(e){log("o2","실패: "+e.message)}};
+$("is").onclick=async()=>{try{const v=$("vc").value.trim(),k=await pub(),b=await blind(k.n,k.e);
+  const r=await post({a:"issue",voter:v,blinded:b.blinded.toString(16)});if(r.error)throw new Error(r.error);
+  const s=unblind(B2N(r.sig),b.r,k.n);if(!await verify(b.t,s,k.n,k.e))throw new Error("서명 검증 실패");
+  const S=store();S[v]={t:b.t,s:s.toString(16),used:false};save(S);log("o3",`✅ ${v}: 투표권을 받아 이 폰에 저장했습니다.\n서버는 투표권 값(${b.t.slice(0,8)}…)을 모릅니다.`)}catch(e){log("o3","❌ "+e.message)}};
+const cast=c=>async()=>{try{const v=$("vc").value.trim(),S=store(),w=S[v],k=await pub();if(!w)throw new Error("이 폰에 저장된 투표권이 없습니다");if(!k.ek)throw new Error("개표 키를 사용할 수 없습니다 — ②에서 '서버 연결 확인'을 눌러 원인(구버전/미등록/형식 오류)을 확인하세요");
+  const ct=await encChoice(k.ek,c),r=await post({a:"cast",t:w.t,s:w.s,ct});if(r.error)throw new Error(r.error);w.used=true;w.rc=await sha256(ct);save(S);log("o3",`✅ 투표 완료(${c==="y"?"찬성":"반대"}). 표에는 투표자 코드가 담기지 않았습니다.`)}catch(e){log("o3","❌ "+e.message)}};
+$("vy").onclick=cast("y");$("vn").onclick=cast("n");
+$("bx").onclick=async()=>{try{const k=await pub(),r=await post({a:"box"});let bad=0;
+  for(const b of r.ballots)if(!await verify(b.t,B2N(b.s),k.n,k.e))bad++;
+  const S=store(),mine=await Promise.all(Object.entries(S).filter(([,w])=>w.used).map(async([v,w])=>{const b=r.ballots.find(x=>x.t===w.t);return `${v}: ${b?(b.ct&&await sha256(b.ct)===w.rc?"✅ 내 표가 변경 없이 투표함에 있음":"⚠ 표가 바뀌었습니다"):"⚠ 투표함에 없음"}`}));
+  log("o3",`투표함에 저장된 암호화 표 ${r.ballots.length}건 (서명 불일치 ${bad}건) · 선택 내용은 개표 전까지 아무도 알 수 없습니다\n허용 ${r.eligible}명 ≥ 발급 ${r.issued}명 ≥ 표 ${r.ballots.length}건  ${r.issued>=r.ballots.length&&r.eligible>=r.issued?"✅ 정상":"⚠ 불일치"}\n투표함 상태: ${r.closed?"종료됨":"진행 중"}\n\n[이 폰의 영수증 확인]\n${mine.join("\n")||"이 폰에서 투표한 기록 없음"}`)}catch(e){log("o3","❌ "+e.message)}};
+$("at").onclick=async()=>{try{const k=await pub(),v=$("vc").value.trim(),w=store()[v],L=[];
+  const f=async(name,p)=>{const r=await post(p);L.push(`${name}: ${r.error?`✅ 거부됨 (${r.error})`:"❌ 받아들여짐(문제)"}`)};
+  const b=await blind(k.n,k.e);
+  const fake="A".repeat(342)+"==";await f("서명 없는 가짜 표",{a:"cast",t:b.t,s:"1",ct:fake});
+  await f("임의 서명 위조",{a:"cast",t:b.t,s:HEX(rnd(256)),ct:fake});
+  if(w){await f("같은 투표권으로 두 번째 표",{a:"cast",t:w.t,s:w.s,ct:fake});await f("같은 사람이 투표권 재발급",{a:"issue",voter:v,blinded:b.blinded.toString(16)})}
+  await f("명단에 없는 코드로 발급",{a:"issue",voter:"X"+HEX(rnd(3)),blinded:b.blinded.toString(16)});
+  log("o3",L.join("\n"))}catch(e){log("o3","❌ "+e.message)}};
+
+// ===== ④ 개표 운영 =====
+$("orows").innerHTML=[1,2,3].map(i=>`<div style="display:flex;gap:6px"><input type="file" id="of${i}" accept=".json" style="flex:1"><input type="password" id="ow${i}" placeholder="운영자 ${i} 비밀번호" style="flex:1"></div>`).join("");
+const regBox=(ek,ops,k)=>`<div style="margin-top:8px"><b>스크립트 속성에 넣을 값 (값만 들어 있으니 그대로 복사)</b>
+  ${[["EK_PUB",ek],["OPS",ops],["K",String(k)]].map(([n,v],i)=>`<div style="margin:6px 0"><span class="m">속성 이름: <b>${n}</b></span><div style="display:flex;gap:6px"><input id="rg${i}" readonly value='${v.replace(/'/g,"&#39;")}'><button data-cp="rg${i}">복사</button></div></div>`).join("")}</div>`;
+$("dl").onclick=async e=>{const b=e.target.closest("[data-cp]");if(b){try{await navigator.clipboard.writeText($(b.dataset.cp).value);b.textContent="복사됨 ✅"}catch{$(b.dataset.cp).select();b.textContent="선택됨 — Ctrl+C"}}};
+const dlink=f=>`<a download="operator${f.id}_${f.sid}.json" href="${URL.createObjectURL(new Blob([JSON.stringify(f)],{type:"application/json"}))}">📄 운영자 ${f.id} 파일 내려받기 (${f.name.replace(/[<>&]/g,"")}) · 세트 ID ${f.sid}</a>`;
+$("ck").onclick=async()=>{try{
+  const ops=[1,2,3].map(i=>({name:$("on"+i).value.trim()||"운영자"+i,pw:$("op"+i).value}));
+  if(ops.some(o=>o.pw.length<8))throw new Error("비밀번호는 8자 이상으로 입력하세요 (실제로는 길고 추측하기 어려운 문장을 권장)");
+  const k=Number($("kk").value);log("o4","생성 중… (비밀번호 보호 때문에 몇 초 걸립니다)");
+  const c=await ceremony(ops,k);$("dl").innerHTML=c.files.map(dlink).join("<br>")+regBox(c.ek,JSON.stringify(c.pubs),k);
+  log("o4",`세트 ID: ${c.sid}  (운영자 파일 이름 끝과 서버 연결 확인 화면의 세트 ID가 같아야 합니다)\n\n① 운영자 파일 3개를 각자 내려받아 따로 보관하세요. (이 화면의 비밀번호 칸은 지우세요)\n② Apps Script 스크립트 속성에 아래 3개를 등록하세요.\n\nEK_PUB=${c.ek}\n\nOPS=${JSON.stringify(c.pubs)}\n\nK=${k}\n\n※ 시험판은 한 컴퓨터가 3명의 비밀번호를 입력받아 키를 만듭니다. 실제로는 신뢰할 수 있는 환경에서 3명이 입회해 진행하세요.`);
+}catch(e){log("o4","❌ "+e.message)}};
+async function opRows(){const r=[];for(let i=1;i<=3;i++){const f=$("of"+i).files[0],pw=$("ow"+i).value;if(f&&pw)r.push({i,file:JSON.parse(await f.text()),pw})}return r}
+const sameJwk=(a,b)=>!!(a&&b&&a.x===b.x&&a.y===b.y&&a.crv===b.crv);
+function checkSet(rows,opsJson,serverSid){const pubs=JSON.parse(opsJson||"{}");
+  for(const r of rows){const f=r.file;
+    if(f.sid&&serverSid&&f.sid!==serverSid)throw new Error(`운영자 ${f.id}(${f.name}) 파일은 세트 ID ${f.sid}인데, 서버의 개표 키(EK_PUB)는 세트 ID ${serverSid}입니다.\n→ 파일은 방금 만든 세트가 맞는데 서버 값이 예전이라면, 속성 저장과 값(EK_PUB·OPS)을 확인하세요. 파일이 예전 것이라면 최신 파일을 선택하세요.`);
+    if(!sameJwk(f.pub,pubs[f.id]))throw new Error(`운영자 ${f.id}(${f.name}) 파일의 서명 공개키가 서버의 OPS와 다릅니다. (파일 세트 ID: ${f.sid||"없음(예전 파일)"}, 서버 EK_PUB 세트 ID: ${serverSid||"없음"})\n→ 개표 키를 다시 만들었다면 파일 3개 · EK_PUB · OPS를 한 번에 같은 세트로 등록해야 합니다. [파일로 등록값 복원]을 쓰면 파일에 맞는 값을 다시 계산해 줍니다.`)}}
+const hasEk=async()=>{PUB=null;const k=await pub();if(!k.ek)throw new Error("서버에 EK_PUB가 없습니다");return k};
+$("rv").onclick=async()=>{try{const rows=await(async()=>{const r=[];for(let i=1;i<=3;i++){const f=$("of"+i).files[0];if(f)r.push({i,file:JSON.parse(await f.text()),pw:$("ow"+i).value})}return r})();
+  if(!rows.length)throw new Error("운영자 파일을 선택하세요 (3개 모두, 비밀번호는 필요한 인원만)");
+  const c=await recoverReg(rows);
+  $("dl").innerHTML=regBox(c.ek,JSON.stringify(c.pubs),c.k);log("o4",`이 운영자 파일에 맞는 등록 값입니다. 위의 복사 칸을 쓰세요. 스크립트 속성의 값을 아래로 바꿔 저장하세요.\n\nEK_PUB=${c.ek}\n\nOPS=${JSON.stringify(c.pubs)}\n\nK=${c.k}`+(c.have<c.n?`\n\n⚠ 파일이 ${c.have}개뿐이라 OPS에 ${c.n-c.have}명의 공개키가 빠졌습니다. 파일 ${c.n}개를 모두 선택하세요.`:"")+"\n\n※ 이전 EK_PUB로 암호화된 표는 이 키로 열 수 없으니, 교체 후 resetState로 시험 표를 지우고 다시 시험하세요.")}catch(e){log("o4","❌ "+e.message)}};
+$("cl").onclick=async()=>{try{await hasEk();if(!confirm("투표를 종료합니다. 이후 표를 받지 않습니다."))return;const r=await post({a:"close"});log("o4",r.ok?"✅ 투표를 종료했습니다. 이제 운영자 서명을 받으세요.":"❌ "+r.error)}catch(e){log("o4","❌ "+e.message)}};
+$("sg").onclick=async()=>{try{await hasEk();const box=await post({a:"box"});if(!box.closed)throw new Error("먼저 투표를 종료하세요");
+  const dg=await boxDigest(box.ballots),rows=await opRows(),L=[`투표함 해시: ${dg}`];if(!rows.length)throw new Error("운영자 파일과 비밀번호를 입력하세요");{const P=await pub();checkSet(rows,P.ops,P.sid)}
+  for(const r of rows){try{const o=await openOp(r.file,r.pw),r2=await post({a:"sign",id:String(r.file.id),digest:dg,sig:await signDig(o.sk,dg)});L.push(`운영자 ${r.file.id}(${r.file.name}): ${r2.ok?"✅ 서명 저장":"❌ "+r2.error}`)}catch{L.push(`운영자 ${r.i}: ❌ 비밀번호가 맞지 않거나 파일이 올바르지 않습니다`)}}
+  log("o4",L.join("\n")+"\n\n※ 이 해시와 서명자 이름을 회의록에도 적어 두세요.")}catch(e){log("o4","❌ "+e.message)}};
+async function runTally(box,dk,pubs,k0){
+  const L=[];let y=0,n=0,bad=0,inv=0;
+  for(const b of box.ballots){if(!await verify(b.t,B2N(b.s),k0.n,k0.e)){bad++;continue}const c=await decChoice(dk,b.ct);c==="y"?y++:c==="n"?n++:inv++}
+  const dg=await boxDigest(box.ballots);let okS=0;
+  for(const s of box.sigs){const ok=pubs[s.id]&&s.digest===dg&&await verDig(pubs[s.id],s.digest,s.sig);if(ok)okS++;L.push(`운영자 ${s.id} 서명: ${ok?"✅ 현재 투표함과 일치":"⚠ 불일치 (투표함이 종료 후 바뀌었을 수 있음)"}`)}
+  return `찬성 ${y} · 반대 ${n} · 무효 ${inv} · 서명 불일치 ${bad}\n(총 ${box.ballots.length}건)\n${box.sigs.length?L.join("\n"):"⚠ 운영자 서명이 없습니다"}`}
+$("tl").onclick=async()=>{try{const k=await hasEk(),box=await post({a:"box"});if(!box.closed)throw new Error("먼저 투표를 종료하세요");
+  const rows=await opRows(),parts=[];checkSet(rows,k.ops,k.sid);for(const r of rows){try{parts.push(await openOp(r.file,r.pw))}catch{throw new Error(`운영자 ${r.i}의 비밀번호가 맞지 않습니다`)}}
+  if(parts.length<k.k)throw new Error(`개표에는 운영자 ${k.k}명이 필요합니다 (현재 ${parts.length}명)`);
+  const dk=await restoreDecKey(parts.slice(0,k.k));if(await decChoice(dk,await encChoice(k.ek,"y"))!=="y")throw new Error("운영자 파일로 복원한 키가 서버의 개표 키(EK_PUB)와 맞지 않습니다.\n파일 3개와 EK_PUB가 같은 키 생성에서 나온 세트인지 확인하세요.");log("o4","🔓 개표 키를 복원했습니다. 개표 중…\n\n"+await runTally(box,dk,JSON.parse(k.ops||"{}"),k))}catch(e){log("o4","❌ "+e.message)}};
+$("cs").onclick=async()=>{try{const L=[],it=2000;log("o4","시험 중…");
+  const c=await ceremony([{name:"갑",pw:"password-갑"},{name:"을",pw:"password-을"},{name:"병",pw:"password-병"}],2,it);
+  const ek=await impEk(c.ek),ch=["y","y","n","y","n"],ballots=[];
+  for(const x of ch)ballots.push({t:HEX(rnd(32)),s:"00",ct:await encChoice(ek,x)});
+  L.push(`저장되는 값 예시: ${ballots[0].ct.slice(0,40)}…  ← 서버·운영자 누구도 찬반을 알 수 없음`);
+  L.push(`같은 선택(찬성)의 암호문이 서로 다른가: ${ballots[0].ct!==ballots[1].ct?"✅ 다름":"❌ 같음"}`);
+  const dg=await boxDigest(ballots),ops=[];for(const f of c.files)ops.push(await openOp(f,"password-"+f.name));
+  const sigs=[];for(const o of ops)sigs.push(await signDig(o.sk,dg));
+  L.push(`3인 서명 검증: ${(await Promise.all(sigs.map((s,i)=>verDig(c.pubs[i+1],dg,s)))).every(Boolean)?"✅ 모두 통과":"❌"}`);
+  const t2=ballots.map(b=>({...b}));t2[0].ct=ballots[2].ct;L.push(`표 하나를 바꿔치기하면: ${await verDig(c.pubs[1],await boxDigest(t2),sigs[0])?"❌ 서명 통과(문제)":"✅ 서명 불일치로 탐지"}`);
+  const dk=await restoreDecKey([ops[0],ops[2]]);let y=0,n=0;for(const b of ballots)(await decChoice(dk,b.ct))==="y"?y++:n++;
+  L.push(`운영자 2명(갑·병)이 개표: 찬성 ${y} · 반대 ${n} ${y===3&&n===2?"✅ 정확":"❌"}`);
+  let one="✅ 실패(개표 불가)";try{const k1=await restoreDecKey([ops[0]]);if(await decChoice(k1,ballots[0].ct)!==null)one="❌ 개표됨(문제)"}catch{}
+  L.push(`운영자 1명만으로 개표 시도: ${one}`);
+  let wp="✅ 거부됨";try{await openOp(c.files[0],"틀린비밀번호");wp="❌ 열림(문제)"}catch{}L.push(`틀린 비밀번호로 조각 열기: ${wp}`);
+  log("o4",L.join("\n"))}catch(e){log("o4","❌ "+e.message)}};
+$("rs").onclick=()=>{localStorage.removeItem("bvp");log("o3","이 폰의 저장 투표권을 지웠습니다.")};
+</script></body></html>
