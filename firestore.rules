@@ -5,7 +5,7 @@ service cloud.firestore {
     // ★ 관리자 이메일을 본인 계정으로 바꾸세요 (Authentication에서 만든 계정)
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email in ['admin@example.com'];
+        && request.auth.token.email in ['hufslabor@hufs.ac.kr'];
     }
     function changed() {
       return request.resource.data.diff(resource.data).affectedKeys();
@@ -14,7 +14,7 @@ service cloud.firestore {
     match /sessions/{sid} {
       allow get: if true;                                   // QR 접속 시 총회 이름 표시
       allow list, create: if isAdmin();
-      allow update: if isAdmin() && changed().hasOnly(['curAgenda', 'vmode', 'votes', 'beleniosUrl']);  // needCode 등은 생성 후 변경 불가
+      allow update: if isAdmin() && changed().hasOnly(['curAgenda', 'vmode', 'votes', 'beleniosUrl', 'voteLink']);  // needCode 등은 생성 후 변경 불가
       allow delete: if false;
 
       match /members/{mid} {

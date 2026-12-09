@@ -295,7 +295,8 @@ async function attendee(){
     try{
       const ref=doc(db,"sessions",sid,"members",await keyOf(sid,name,p,code)),s=await getDoc(ref);
       if(s.exists())try{localStorage.setItem("mid:"+sid,ref.id)}catch{}
-      const vl=`<p style="margin-top:14px"><a href="?s=${sid}&v=1">투표 페이지로 이동 →</a></p>`;
+      let showLink=true;try{const sd=await getDoc(doc(db,"sessions",sid));showLink=!(sd.exists()&&sd.data().voteLink===false)}catch{}
+      const vl=showLink?`<p style="margin-top:14px"><a href="?s=${sid}&v=1">투표 페이지로 이동 →</a></p>`:"";
       if(!s.exists())r.innerHTML=`<div class="msg no">명단에서 확인되지 않습니다. 입력한 정보를 다시 확인하거나 접수처에 문의해 주세요.</div>`;
       else if(s.data().checkedIn)r.innerHTML=`<div class="msg ok">${esc(s.data().name)}님은 이미 참석 확인되었습니다.</div>${vl}`;
       else{await updateDoc(ref,{checkedIn:true,checkedInAt:serverTimestamp()});
@@ -394,7 +395,7 @@ function login(){
 
 const needCode=()=>!!sessions.find(x=>x.id===cur)?.needCode;
 const isBlind=()=>!!sessions.find(x=>x.id===cur)?.blind;
-let beleniosUrl="",agendas=[],vcur=null,vt={y:0,n:0},vqrUrl="",unsubA,unsubV,campusF="",campusKey="",shownCur=null,unsubD,unsubS,unsubM,sessions=[],cur=null,members=[],filter="all",q="";
+let voteLinkOn=true,beleniosUrl="",agendas=[],vcur=null,vt={y:0,n:0},vqrUrl="",unsubA,unsubV,campusF="",campusKey="",shownCur=null,unsubD,unsubS,unsubM,sessions=[],cur=null,members=[],filter="all",q="";
 function admin(){
   root.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:12px">
     <h1 style="margin:0">총회 참석자 관리</h1><button id="out">로그아웃</button></div>
@@ -441,6 +442,7 @@ function pick(id){
       <button type="button" class="mc" data-m="oral"><b>구두 투표</b><span>손을 들거나 말로 의결합니다. 앱은 표를 세지 않으며, 프로젝터에 의결 요건 안내를 표시하지 않습니다.</span><em id="me3"></em></button></div>
       <p class="mute" style="margin:8px 0 0">※ 먼저 총회가 성립(재적인원 과반수 출석)되어야 의결할 수 있습니다. 안건별로 어느 요건을 적용할지는 규약을 확인해 주세요.</p></div>
     <div id="agw" style="margin-top:18px"><h2>안건 · 투표</h2>
+      <div class="row" style="margin-bottom:8px"><button id="vlk">투표 바로가기: 확인 중…</button><span class="mute">참석 확인 직후 조합원 화면에 '투표 페이지로 이동' 링크를 보일지 정합니다.</span></div>
       <div class="row"><input id="at" class="grow" placeholder="안건 이름 (예: 제1호 안건 – 2027년 예산안)"><select id="am" style="width:auto" aria-label="의결 방식"><option value="maj">과반수 찬성</option><option value="two">3분의 2 찬성</option></select><select id="ak" style="width:auto" aria-label="투표 방식"><option value="app">앱 투표(공개)</option><option value="secret">비밀투표 (전자 방식 또는 Belenios)</option></select><button class="p" id="aa">안건 추가</button></div>
       <div class="row" style="margin:8px 0"><button id="bu">Belenios 선거 주소</button><button id="bx">참석자 이메일 내보내기</button><button id="bd">이메일 매칭 점검</button><button id="bt2">테스트 명단 만들기</button><span class="mute">비밀투표 안건용</span></div>
       <div class="scroll"><table class="ag"><thead><tr><th>안건</th><th>방식</th><th>상태</th><th>투표 현황</th><th></th></tr></thead><tbody id="ag"></tbody></table></div>
@@ -450,7 +452,7 @@ function pick(id){
     <div class="scroll"><table><thead><tr><th>이름</th><th>캠퍼스</th><th>소속</th><th>상태</th><th>시각</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></div>`;
   $("#up").onclick=()=>$("#f").click();$("#db").onclick=syncDb;
   $("#f").onchange=e=>upload(e.target.files[0]);
-  $("#pj").onclick=openProj;if($("#mailc")){$("#mailc").onclick=()=>sendCodes("");$("#mailt").onclick=testMail}$("#aa").onclick=addAgenda;$("#bu").onclick=setBelenios;$("#bx").onclick=()=>exportEmails(false);$("#bd").onclick=()=>exportEmails(true);$("#bt2").onclick=testVoters;$("#ag").onclick=agAct;$("#mode").onclick=e=>{const b=e.target.closest("[data-m]");if(b)setMode(b.dataset.m)};$("#qrb").onclick=showQR;$("#ex").onclick=exportXlsx;
+  $("#pj").onclick=openProj;if($("#mailc")){$("#mailc").onclick=()=>sendCodes("");$("#mailt").onclick=testMail}$("#aa").onclick=addAgenda;$("#vlk").onclick=()=>updateDoc(doc(db,"sessions",cur),{voteLink:!voteLinkOn}).catch(e=>alert("설정을 바꾸지 못했습니다. ("+(e.code||e.message)+")"));$("#bu").onclick=setBelenios;$("#bx").onclick=()=>exportEmails(false);$("#bd").onclick=()=>exportEmails(true);$("#bt2").onclick=testVoters;$("#ag").onclick=agAct;$("#mode").onclick=e=>{const b=e.target.closest("[data-m]");if(b)setMode(b.dataset.m)};$("#qrb").onclick=showQR;$("#ex").onclick=exportXlsx;
   $("#s").oninput=e=>{q=e.target.value.trim();draw()};campusKey="";$("#cf").onchange=e=>{campusF=e.target.value;draw()};
   $("#tabs").onclick=e=>{const f=e.target.dataset.f;if(!f)return;filter=f;
     document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.f===f));draw()};
@@ -460,7 +462,7 @@ function pick(id){
   });
   // 의결 방식·찬성 수를 총회 문서에 저장 → 관리자 창/프로젝터 창이 여러 개여도 실시간 동기화
   unsubD=onSnapshot(doc(db,"sessions",cur),snap=>{const d=snap.data()||{};
-    vmode=["two","oral"].includes(d.vmode)?d.vmode:"maj";votes=Number(d.votes)||0;beleniosUrl=d.beleniosUrl||"";drawMode();drawProj();
+    vmode=["two","oral"].includes(d.vmode)?d.vmode:"maj";votes=Number(d.votes)||0;beleniosUrl=d.beleniosUrl||"";voteLinkOn=d.voteLink!==false;drawVlk();drawMode();drawProj();
     const nv=d.curAgenda||null;if(nv!==vcur){vcur=nv;watchVotes()}});
   unsubA=onSnapshot(query(collection(db,"sessions",cur,"agendas"),orderBy("createdAt")),snap=>{
     agendas=snap.docs.map(d=>({id:d.id,...d.data()}));drawAgendas();drawVP()},err=>console.error("agendas",err));
@@ -471,6 +473,7 @@ const MODES={oral:{name:"구두 투표",need:()=>0,rule:()=>""},maj:{name:"과�
   two:{name:"3분의 2 찬성",need:a=>Math.floor((2*a+2)/3),rule:a=>`출석 ${a}명의 3분의 2는 ${+(2*a/3).toFixed(1)}명이므로 올림하여`}};
 let vmode="maj",votes=0;
 const attN=()=>members.filter(m=>m.checkedIn).length;
+function drawVlk(){const b=$("#vlk");if(!b)return;b.textContent=voteLinkOn?"투표 바로가기: 표시 중 (누르면 숨김)":"투표 바로가기: 숨김 (누르면 표시)";b.classList.toggle("p",voteLinkOn)}
 const saveVote=()=>{if(cur)updateDoc(doc(db,"sessions",cur),{vmode,votes}).catch(()=>{})};
 function setMode(m){vmode=m;drawMode();drawProj();saveVote()}
 function drawMode(){
