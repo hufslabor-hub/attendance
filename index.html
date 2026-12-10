@@ -115,8 +115,7 @@ th{font-size:13px;color:var(--mute);font-weight:600;position:sticky;top:0;z-inde
   <div class="pn"><b id="pa">0</b><span>명 출석</span><small id="pe"></small></div>
   <div class="pbar"><i id="pf" style="width:0"></i><u id="pm" style="left:50%;text-decoration:none"><b id="pml"></b></u></div>
   <div id="ps"></div><div id="pr"></div><div id="pv"></div>
-  <div id="pctl"><span>의결 방식</span><button data-m="maj">과반수</button><button data-m="two">3분의 2</button><button data-m="oral">구두</button><span class="sp"></span>
-    <span class="vst"><span>찬성</span><button data-a="-">−</button><b id="vc">0</b><button data-a="+">＋</button><button data-a="0">초기화</button></span></div></div>
+  </div>
 <div id="vp"><button id="vc2">닫기 (Esc)</button>
   <div><div id="vt"></div><div id="vm"></div></div>
   <div class="vbody"><div class="vqr"><div id="vqr"></div>QR을 비춰 투표하세요</div>
@@ -282,7 +281,7 @@ async function attendee(){
   try{const s=await getDoc(doc(db,"sessions",sid));if(!s.exists())throw 0;title=s.data().title;need=!!s.data().needCode;blindS=!!s.data().blind;closedS=!!s.data().checkinClosed}
   catch{root.innerHTML=`<div class="card"><h1>유효하지 않은 QR입니다</h1><p class="mute">현장 안내자에게 문의해 주세요.</p></div>`;return}
   root.innerHTML=`<div class="card"><h1>${esc(title)}</h1><p class="mute">참석 확인을 위해 아래 정보를 입력해 주세요.</p>
-  ${closedS?`<div class="msg no">출석 체크가 마감되었습니다. 감사합니다.</div>`:""}
+  ${closedS?`<div class="msg no">출석 체크가 마감되었습니다. 이미 참석 확인을 마친 분은 아래에 다시 입력하면 확인할 수 있고, 아직 하지 않았다면 접수처에 문의해 주세요.</div>`:""}
   <label for="n">이름</label><input id="n" autocomplete="name" placeholder="홍길동">
   <label for="p">전화번호 뒤 4자리</label><input id="p" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="1234">
   ${need?`<label for="c">이메일로 받은 인증번호 4자리</label><input id="c" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="one-time-code">`:""}
@@ -442,6 +441,7 @@ function pick(id){
       <button type="button" class="mc" data-m="maj"><b>과반수 찬성</b><span>출석한 조합원의 절반을 <u>넘게</u> 찬성하면 가결됩니다. 정확히 절반은 부결입니다. (일반 안건)</span><em id="me1"></em></button>
       <button type="button" class="mc" data-m="two"><b>3분의 2 찬성</b><span>출석한 조합원의 3분의 2 <u>이상</u> 찬성하면 가결됩니다. 정확히 3분의 2는 가결입니다. (중요 안건)</span><em id="me2"></em></button>
       <button type="button" class="mc" data-m="oral"><b>구두 투표</b><span>손을 들거나 말로 의결합니다. 앱은 표를 세지 않으며, 프로젝터에 의결 요건 안내를 표시하지 않습니다.</span><em id="me3"></em></button></div>
+      <div class="row" id="vst2" style="margin-top:10px"><b>표결 결과 입력</b><button type="button" data-a="-">−</button><b id="vc2" style="min-width:36px;text-align:center">0</b><button type="button" data-a="+">＋</button><button type="button" data-a="0">초기화</button><span class="mute">거수·구두로 센 찬성 수를 넣으면 프로젝터에 가결·부결이 표시됩니다.</span></div>
       <p class="mute" style="margin:8px 0 0">※ 먼저 총회가 성립(재적인원 과반수 출석)되어야 의결할 수 있습니다. 안건별로 어느 요건을 적용할지는 규약을 확인해 주세요.</p></div>
     <div id="agw" style="margin-top:18px"><h2>안건 · 투표</h2>
       <div class="row" style="margin-bottom:8px"><button id="vlk">투표 바로가기: 확인 중…</button><span class="mute">참석 확인 직후 조합원 화면에 '투표 페이지로 이동' 링크를 보일지 정합니다.</span></div>
@@ -454,7 +454,7 @@ function pick(id){
     <div class="scroll"><table><thead><tr><th>이름</th><th>캠퍼스</th><th>소속</th><th>상태</th><th>시각</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></div>`;
   $("#up").onclick=()=>$("#f").click();$("#db").onclick=syncDb;
   $("#f").onchange=e=>upload(e.target.files[0]);
-  $("#pj").onclick=openProj;if($("#mailc")){$("#mailc").onclick=()=>sendCodes("");$("#mailt").onclick=testMail}$("#aa").onclick=addAgenda;$("#cko").onclick=toggleCheckin;$("#vlst").onclick=exportVoters;$("#vlk").onclick=()=>updateDoc(doc(db,"sessions",cur),{voteLink:!voteLinkOn}).catch(e=>alert("설정을 바꾸지 못했습니다. ("+(e.code||e.message)+")"));$("#bu").onclick=setBelenios;$("#bx").onclick=()=>exportEmails(false);$("#bd").onclick=()=>exportEmails(true);$("#bt2").onclick=testVoters;$("#ag").onclick=agAct;$("#mode").onclick=e=>{const b=e.target.closest("[data-m]");if(b)setMode(b.dataset.m)};$("#qrb").onclick=showQR;$("#ex").onclick=exportXlsx;
+  $("#pj").onclick=openProj;if($("#mailc")){$("#mailc").onclick=()=>sendCodes("");$("#mailt").onclick=testMail}$("#aa").onclick=addAgenda;$("#cko").onclick=toggleCheckin;$("#vlst").onclick=exportVoters;$("#vlk").onclick=()=>updateDoc(doc(db,"sessions",cur),{voteLink:!voteLinkOn}).catch(e=>alert("설정을 바꾸지 못했습니다. ("+(e.code||e.message)+")"+(e.code==="permission-denied"?"\n\n→ Firestore 규칙에 이 설정이 아직 없습니다. 새 firestore.rules를 콘솔의 규칙 탭에 붙여넣고 게시했는지(관리자 이메일 포함) 확인하세요.":"")));$("#bu").onclick=setBelenios;$("#bx").onclick=()=>exportEmails(false);$("#bd").onclick=()=>exportEmails(true);$("#bt2").onclick=testVoters;$("#ag").onclick=agAct;$("#mode").onclick=e=>{const b=e.target.closest("[data-m]");if(b){setMode(b.dataset.m);return}const x=e.target.closest("[data-a]");if(x)stepVotes(x.dataset.a)};$("#qrb").onclick=showQR;$("#ex").onclick=exportXlsx;
   $("#s").oninput=e=>{q=e.target.value.trim();draw()};campusKey="";$("#cf").onchange=e=>{campusF=e.target.value;draw()};
   $("#tabs").onclick=e=>{const f=e.target.dataset.f;if(!f)return;filter=f;
     document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.f===f));draw()};
@@ -476,6 +476,7 @@ const MODES={oral:{name:"구두 투표",need:()=>0,rule:()=>""},maj:{name:"과�
 let vmode="maj",votes=0;
 const attN=()=>members.filter(m=>m.checkedIn).length;
 function drawVlk(){const b=$("#vlk");if(!b)return;b.textContent=voteLinkOn?"투표 바로가기: 표시 중 (누르면 숨김)":"투표 바로가기: 숨김 (누르면 표시)";b.classList.toggle("p",voteLinkOn)}
+function stepVotes(x){if(x==="+")votes++;else if(x==="-")votes--;else if(x==="0")votes=0;votes=Math.max(0,Math.min(votes,attN()));drawMode();drawProj();saveVote()}
 const saveVote=()=>{if(cur)updateDoc(doc(db,"sessions",cur),{vmode,votes}).catch(()=>{})};
 function setMode(m){vmode=m;drawMode();drawProj();saveVote()}
 function drawMode(){
@@ -483,11 +484,8 @@ function drawMode(){
   ["maj","two","oral"].forEach((k,i)=>{const e=$("#me"+(i+1));if(!e)return;
     e.textContent=k==="oral"?"선택 시 프로젝터 안내문 숨김":a?`현재 출석 ${a}명 → ${MODES[k].need(a)}명 이상 찬성`:"출석 인원이 생기면 필요한 찬성 수가 표시됩니다";
     e.parentElement.classList.toggle("on",vmode===k)});
+  const vc=$("#vc2");if(vc)vc.textContent=votes;const st=$("#vst2");if(st)st.style.display=vmode==="oral"?"none":"";
 }
-$("#pctl").onclick=e=>{const b=e.target.closest("button");if(!b)return;
-  if(b.dataset.m)vmode=b.dataset.m;
-  const x=b.dataset.a;if(x==="+")votes++;else if(x==="-")votes--;else if(x==="0")votes=0;
-  votes=Math.max(0,Math.min(votes,attN()));drawMode();drawProj();saveVote()};
 let lastA=-1,wasOk=false;
 let clk;
 const kstD=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"long",day:"numeric",weekday:"long"});
@@ -519,8 +517,6 @@ function drawProj(){
   const res=votes>0?(votes>=nd?"가결":"부결"):"";
   $("#pv").innerHTML=`<div class="pvt">의결 요건 · ${M.name}</div><div class="pvn">찬성 <b>${nd}명 이상</b></div>
     <div class="pvd">${M.rule(a)} ${nd}명 이상 찬성해야 가결됩니다.</div>`+(votes>0?`<div class="pvr ${res==="가결"?"yes":"no"}">찬성 ${votes}명 → ${res}</div>`:"");
-  $("#vc").textContent=votes;
-  document.querySelectorAll("#pctl [data-m]").forEach(x=>x.classList.toggle("on",x.dataset.m===vmode));
 }
 
 
@@ -707,7 +703,7 @@ async function toggleCheckin(){
   const msg=checkinClosed?"출석 체크를 다시 엽니다. 조합원이 QR로 다시 참석 확인을 할 수 있게 됩니다. 계속할까요?"
     :"출석 체크를 마감합니다.\n조합원은 더 이상 QR로 참석 확인을 할 수 없습니다. (관리자의 '수동 확인'은 계속 가능합니다)\n계속할까요?";
   if(!confirm(msg))return;
-  try{await updateDoc(doc(db,"sessions",cur),{checkinClosed:!checkinClosed})}catch(e){alert("설정을 바꾸지 못했습니다. ("+(e.code||e.message)+")")}
+  try{await updateDoc(doc(db,"sessions",cur),{checkinClosed:!checkinClosed})}catch(e){alert("설정을 바꾸지 못했습니다. ("+(e.code||e.message)+")"+(e.code==="permission-denied"?"\n\n→ Firestore 규칙에 이 설정이 아직 없습니다. 새 firestore.rules를 콘솔의 규칙 탭에 붙여넣고 게시했는지(관리자 이메일 포함) 확인하세요.":""))}
 }
 async function exportVoters(){
   if(MEMBER_API.includes("YOUR_")){alert("index.html의 MEMBER_API를 먼저 입력해 주세요.");return}
