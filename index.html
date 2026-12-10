@@ -282,7 +282,7 @@ async function attendee(){
   try{const s=await getDoc(doc(db,"sessions",sid));if(!s.exists())throw 0;title=s.data().title;need=!!s.data().needCode;blindS=!!s.data().blind;closedS=!!s.data().checkinClosed}
   catch{root.innerHTML=`<div class="card"><h1>유효하지 않은 QR입니다</h1><p class="mute">현장 안내자에게 문의해 주세요.</p></div>`;return}
   root.innerHTML=`<div class="card"><h1>${esc(title)}</h1><p class="mute">참석 확인을 위해 아래 정보를 입력해 주세요.</p>
-  ${closedS?`<div class="msg no">출석 체크가 마감되었습니다. 이미 참석 확인을 마친 분은 아래에 다시 입력하면 확인할 수 있고, 아직 하지 않았다면 접수처에 문의해 주세요.</div>`:""}
+  ${closedS?`<div class="msg no">출석 체크가 마감되었습니다. 감사합니다.</div>`:""}
   <label for="n">이름</label><input id="n" autocomplete="name" placeholder="홍길동">
   <label for="p">전화번호 뒤 4자리</label><input id="p" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="1234">
   ${need?`<label for="c">이메일로 받은 인증번호 4자리</label><input id="c" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="one-time-code">`:""}
