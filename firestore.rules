@@ -14,7 +14,7 @@ service cloud.firestore {
     match /sessions/{sid} {
       allow get: if true;                                   // QR 접속 시 총회 이름 표시
       allow list, create: if isAdmin();
-      allow update: if isAdmin() && changed().hasOnly(['curAgenda', 'vmode', 'votes', 'beleniosUrl', 'voteLink']);  // needCode 등은 생성 후 변경 불가
+      allow update: if isAdmin() && changed().hasOnly(['curAgenda', 'vmode', 'votes', 'beleniosUrl', 'voteLink', 'checkinClosed']);  // needCode 등은 생성 후 변경 불가
       allow delete: if false;
 
       match /members/{mid} {
@@ -29,6 +29,8 @@ service cloud.firestore {
           resource.data.checkedIn == false
           && request.resource.data.checkedIn == true
           && changed().hasOnly(['checkedIn', 'checkedInAt'])
+          // 출석 체크가 마감된 총회에서는 조합원이 직접 참석 확인을 할 수 없음(관리자 수동 확인은 가능)
+          && get(/databases/$(database)/documents/sessions/$(sid)).data.get('checkinClosed', false) != true
         );
       }
 

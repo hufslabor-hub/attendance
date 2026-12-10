@@ -278,10 +278,11 @@ async function keyOf(s,name,last4,code=""){
 
 /* ───────── 참석자 화면 (QR로 접속) ───────── */
 async function attendee(){
-  let title="총회",need=false,blindS=false;
-  try{const s=await getDoc(doc(db,"sessions",sid));if(!s.exists())throw 0;title=s.data().title;need=!!s.data().needCode;blindS=!!s.data().blind}
+  let title="총회",need=false,blindS=false,closedS=false;
+  try{const s=await getDoc(doc(db,"sessions",sid));if(!s.exists())throw 0;title=s.data().title;need=!!s.data().needCode;blindS=!!s.data().blind;closedS=!!s.data().checkinClosed}
   catch{root.innerHTML=`<div class="card"><h1>유효하지 않은 QR입니다</h1><p class="mute">현장 안내자에게 문의해 주세요.</p></div>`;return}
   root.innerHTML=`<div class="card"><h1>${esc(title)}</h1><p class="mute">참석 확인을 위해 아래 정보를 입력해 주세요.</p>
+  ${closedS?`<div class="msg no">출석 체크가 마감되었습니다. 이미 참석 확인을 마친 분은 아래에 다시 입력하면 확인할 수 있고, 아직 하지 않았다면 접수처에 문의해 주세요.</div>`:""}
   <label for="n">이름</label><input id="n" autocomplete="name" placeholder="홍길동">
   <label for="p">전화번호 뒤 4자리</label><input id="p" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="1234">
   ${need?`<label for="c">이메일로 받은 인증번호 4자리</label><input id="c" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="one-time-code">`:""}
@@ -295,16 +296,17 @@ async function attendee(){
     try{
       const ref=doc(db,"sessions",sid,"members",await keyOf(sid,name,p,code)),s=await getDoc(ref);
       if(s.exists())try{localStorage.setItem("mid:"+sid,ref.id)}catch{}
-      let showLink=true;try{const sd=await getDoc(doc(db,"sessions",sid));showLink=!(sd.exists()&&sd.data().voteLink===false)}catch{}
+      let showLink=true,closedNow=false;try{const sd=await getDoc(doc(db,"sessions",sid));showLink=!(sd.exists()&&sd.data().voteLink===false);closedNow=!!(sd.exists()&&sd.data().checkinClosed)}catch{}
       const vl=showLink?`<p style="margin-top:14px"><a href="?s=${sid}&v=1">투표 페이지로 이동 →</a></p>`:"";
       if(!s.exists())r.innerHTML=`<div class="msg no">명단에서 확인되지 않습니다. 입력한 정보를 다시 확인하거나 접수처에 문의해 주세요.</div>`;
       else if(s.data().checkedIn)r.innerHTML=`<div class="msg ok">${esc(s.data().name)}님은 이미 참석 확인되었습니다.</div>${vl}`;
+      else if(closedNow)r.innerHTML=`<div class="msg no">출석 체크가 마감되었습니다. 접수처에 문의해 주세요.</div>`;
       else{await updateDoc(ref,{checkedIn:true,checkedInAt:serverTimestamp()});
         r.innerHTML=`<div class="msg ok">${esc(s.data().name)}님, 참석 확인되었습니다.</div>${vl}`}
       if(blindS&&s.exists()){r.insertAdjacentHTML("beforeend",`<p class="mute" id="tk">🔒 비밀투표용 투표권을 준비하는 중…</p>`);
         ensureToken(sid,ref.id).then(()=>{$("#tk").textContent="🔒 비밀투표용 투표권을 이 폰에 저장했습니다. (이 폰으로 투표해 주세요)"})
           .catch(e=>{$("#tk").textContent="⚠ 투표권을 받지 못했습니다 ("+e.message+"). 투표 화면에서 다시 시도합니다."})}
-    }catch(e){r.innerHTML=`<div class="msg no">처리하지 못했습니다. 잠시 후 다시 시도해 주세요.</div>`}
+    }catch(e){r.innerHTML=e&&e.code==="permission-denied"?`<div class="msg no">출석 체크가 마감되었습니다. 접수처에 문의해 주세요.</div>`:`<div class="msg no">처리하지 못했습니다. 잠시 후 다시 시도해 주세요.</div>`}
     $("#go").disabled=false;
   };
 }
@@ -395,7 +397,7 @@ function login(){
 
 const needCode=()=>!!sessions.find(x=>x.id===cur)?.needCode;
 const isBlind=()=>!!sessions.find(x=>x.id===cur)?.blind;
-let voteLinkOn=true,beleniosUrl="",agendas=[],vcur=null,vt={y:0,n:0},vqrUrl="",unsubA,unsubV,campusF="",campusKey="",shownCur=null,unsubD,unsubS,unsubM,sessions=[],cur=null,members=[],filter="all",q="";
+let checkinClosed=false,voteLinkOn=true,beleniosUrl="",agendas=[],vcur=null,vt={y:0,n:0},vqrUrl="",unsubA,unsubV,campusF="",campusKey="",shownCur=null,unsubD,unsubS,unsubM,sessions=[],cur=null,members=[],filter="all",q="";
 function admin(){
   root.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:12px">
     <h1 style="margin:0">총회 참석자 관리</h1><button id="out">로그아웃</button></div>
@@ -430,7 +432,7 @@ function pick(id){
   if(!cur){$("#main").innerHTML=`<div class="card"><p>'새 총회 만들기'로 첫 총회를 만들어 주세요.</p></div>`;return}
   $("#main").innerHTML=`<div class="card">
     <div class="row" style="margin-bottom:6px"><button class="p" id="db">조합원 DB에서 불러오기</button><button id="up">엑셀로 올리기</button>
-      <button id="qrb">QR 보기·인쇄</button><button id="ex">결과 내려받기</button><button id="pj">프로젝터 화면</button>${needCode()?`<button class="p" id="mailc">인증번호 메일 발송</button><button id="mailt">테스트 메일</button>`:""}
+      <button id="qrb">QR 보기·인쇄</button><button id="ex">결과 내려받기</button><button id="cko">출석 체크 마감</button><button id="vlst">투표자 명부(XLSX)</button><button id="pj">프로젝터 화면</button>${needCode()?`<button class="p" id="mailc">인증번호 메일 발송</button><button id="mailt">테스트 메일</button>`:""}
       <input id="f" type="file" accept=".xlsx,.xls,.csv" hidden></div>
     ${needCode()?`<p class="mute" style="margin:6px 0 0">🔐 이 총회는 <b>이메일 인증번호</b>를 사용합니다. 명단을 불러온 뒤 <b>인증번호 메일 발송</b>을 눌러 주세요. 이메일이 없는 조합원은 수동 확인으로 처리할 수 있습니다.</p>`:""}
     <p class="mute" style="margin:6px 0 0">조합원 DB 또는 엑셀(첫 행에 '이름', '전화번호', 선택 '소속')에서 불러옵니다. 다시 불러오면 새 인원만 추가됩니다.</p>
@@ -452,7 +454,7 @@ function pick(id){
     <div class="scroll"><table><thead><tr><th>이름</th><th>캠퍼스</th><th>소속</th><th>상태</th><th>시각</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></div>`;
   $("#up").onclick=()=>$("#f").click();$("#db").onclick=syncDb;
   $("#f").onchange=e=>upload(e.target.files[0]);
-  $("#pj").onclick=openProj;if($("#mailc")){$("#mailc").onclick=()=>sendCodes("");$("#mailt").onclick=testMail}$("#aa").onclick=addAgenda;$("#vlk").onclick=()=>updateDoc(doc(db,"sessions",cur),{voteLink:!voteLinkOn}).catch(e=>alert("설정을 바꾸지 못했습니다. ("+(e.code||e.message)+")"));$("#bu").onclick=setBelenios;$("#bx").onclick=()=>exportEmails(false);$("#bd").onclick=()=>exportEmails(true);$("#bt2").onclick=testVoters;$("#ag").onclick=agAct;$("#mode").onclick=e=>{const b=e.target.closest("[data-m]");if(b)setMode(b.dataset.m)};$("#qrb").onclick=showQR;$("#ex").onclick=exportXlsx;
+  $("#pj").onclick=openProj;if($("#mailc")){$("#mailc").onclick=()=>sendCodes("");$("#mailt").onclick=testMail}$("#aa").onclick=addAgenda;$("#cko").onclick=toggleCheckin;$("#vlst").onclick=exportVoters;$("#vlk").onclick=()=>updateDoc(doc(db,"sessions",cur),{voteLink:!voteLinkOn}).catch(e=>alert("설정을 바꾸지 못했습니다. ("+(e.code||e.message)+")"));$("#bu").onclick=setBelenios;$("#bx").onclick=()=>exportEmails(false);$("#bd").onclick=()=>exportEmails(true);$("#bt2").onclick=testVoters;$("#ag").onclick=agAct;$("#mode").onclick=e=>{const b=e.target.closest("[data-m]");if(b)setMode(b.dataset.m)};$("#qrb").onclick=showQR;$("#ex").onclick=exportXlsx;
   $("#s").oninput=e=>{q=e.target.value.trim();draw()};campusKey="";$("#cf").onchange=e=>{campusF=e.target.value;draw()};
   $("#tabs").onclick=e=>{const f=e.target.dataset.f;if(!f)return;filter=f;
     document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.f===f));draw()};
@@ -462,7 +464,7 @@ function pick(id){
   });
   // 의결 방식·찬성 수를 총회 문서에 저장 → 관리자 창/프로젝터 창이 여러 개여도 실시간 동기화
   unsubD=onSnapshot(doc(db,"sessions",cur),snap=>{const d=snap.data()||{};
-    vmode=["two","oral"].includes(d.vmode)?d.vmode:"maj";votes=Number(d.votes)||0;beleniosUrl=d.beleniosUrl||"";voteLinkOn=d.voteLink!==false;drawVlk();drawMode();drawProj();
+    vmode=["two","oral"].includes(d.vmode)?d.vmode:"maj";votes=Number(d.votes)||0;beleniosUrl=d.beleniosUrl||"";voteLinkOn=d.voteLink!==false;drawVlk();checkinClosed=!!d.checkinClosed;drawCko();drawMode();drawProj();
     const nv=d.curAgenda||null;if(nv!==vcur){vcur=nv;watchVotes()}});
   unsubA=onSnapshot(query(collection(db,"sessions",cur,"agendas"),orderBy("createdAt")),snap=>{
     agendas=snap.docs.map(d=>({id:d.id,...d.data()}));drawAgendas();drawVP()},err=>console.error("agendas",err));
@@ -698,6 +700,35 @@ $("#opc").onclick=async()=>{if(!opLast)return;const{y,n,dg,inv}=opLast,ag=agenda
   if(!confirm(`「${ag.title}」\n찬성 ${y}표 · 반대 ${n}표로 기록합니다.${inv?`\n⚠ 무효 ${inv}건은 집계되지 않습니다.`:""}\n기록 후에는 수정할 수 없습니다. 맞습니까?`))return;
   await updateDoc(doc(db,"sessions",cur,"agendas",opAid),{yes:y,no:n,digest:await sha(`blind|${dg}|${y}|${n}`),closedAt:serverTimestamp()});
   await updateDoc(doc(db,"sessions",cur),{curAgenda:opAid});$("#opm").classList.remove("on");openVP()};
+
+/* ───────── 출석 체크 마감 · 투표자 명부(XLSX) ───────── */
+function drawCko(){const b=$("#cko");if(!b)return;b.textContent=checkinClosed?"출석 체크 마감됨 (누르면 다시 열기)":"출석 체크 마감";b.classList.toggle("p",checkinClosed)}
+async function toggleCheckin(){
+  const msg=checkinClosed?"출석 체크를 다시 엽니다. 조합원이 QR로 다시 참석 확인을 할 수 있게 됩니다. 계속할까요?"
+    :"출석 체크를 마감합니다.\n조합원은 더 이상 QR로 참석 확인을 할 수 없습니다. (관리자의 '수동 확인'은 계속 가능합니다)\n계속할까요?";
+  if(!confirm(msg))return;
+  try{await updateDoc(doc(db,"sessions",cur),{checkinClosed:!checkinClosed})}catch(e){alert("설정을 바꾸지 못했습니다. ("+(e.code||e.message)+")")}
+}
+async function exportVoters(){
+  if(MEMBER_API.includes("YOUR_")){alert("index.html의 MEMBER_API를 먼저 입력해 주세요.");return}
+  const people=members.filter(m=>m.checkedIn).map(m=>({name:m.name,dept:m.dept||"",campus:m.campus||""}));
+  if(!people.length)return alert("참석 확인된 인원이 없습니다.");
+  if(!confirm(`참석 확인된 ${people.length}명의 투표자 명부(XLSX)를 내려받습니다.\n휴대전화 번호가 들어 있는 개인정보이므로, 사용 후 안전하게 보관·폐기해 주세요. 계속할까요?`))return;
+  const t=localStorage.getItem("mtk")||prompt("조합원 DB 연동 키(ATTEND_API_KEY)를 입력해 주세요");if(!t)return;
+  try{
+    const r=await(await fetch(MEMBER_API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"phones",key:t,people})})).json();
+    if(r.error)throw new Error(r.error);
+    localStorage.setItem("mtk",t);
+    const rows=people.map((p,i)=>({name:normName(p.name),phone:r.results[i]?.phone||"",note:r.results[i]?.note||""})).sort((a,b)=>a.name.localeCompare(b.name,"ko"));
+    const ws=XLSX.utils.aoa_to_sheet([["이름","휴대전화 번호","선거구"],...rows.map(x=>[x.name,x.phone,"제1선거구"])]);
+    ws["!cols"]=[{wch:12},{wch:16},{wch:12}];
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"투표자 명부");
+    const title=(sessions.find(x=>x.id===cur)?.title||"총회").replace(/[\\/:*?"<>|]/g,"_");
+    XLSX.writeFile(wb,`투표자명부_${title}_${new Date().toISOString().slice(0,10)}.xlsx`);
+    const miss=rows.filter(x=>!x.phone);
+    alert(`${rows.length}명의 투표자 명부를 내려받았습니다.`+(miss.length?`\n\n⚠ 휴대전화 번호를 찾지 못한 ${miss.length}명 (파일에는 빈 칸으로 들어 있으니 직접 채워 주세요):\n${miss.slice(0,15).map(x=>x.name+"("+x.note+")").join(", ")}${miss.length>15?" 외":""}`:""));
+  }catch(e){alert("투표자 명부를 만들지 못했습니다. ("+(e.message||"연결 실패")+")\n조합원 DB 웹앱(MEMBER_API)을 새 버전으로 배포했는지, 키가 맞는지 확인해 주세요.")}
+}
 
 /* 투표 현황 프로젝터 화면 */
 function openVP(){$("#vp").classList.add("on");vqrUrl="";drawVP();startSecPoll();document.documentElement.requestFullscreen?.().catch(()=>{})}
